@@ -7,6 +7,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from .planner import Change
+from .scanner import repository_file
 
 
 class StaleFileError(RuntimeError):
@@ -35,22 +36,30 @@ def _read(path: Path) -> str:
         return f.read()
 
 
+def _file(root: Path, rel: str) -> Path:
+    path = repository_file(root, rel)
+    if path is None:
+        raise StaleFileError(f"{rel!r} is no longer a regular file inside the checkout; re-run the scan")
+    return path
+
+
 def apply_changes(root: Path, changes: list[Change]) -> list[str]:
     """Rewrite files in place. Returns the paths that changed."""
-    edited = []
+    rewrites = []
     for rel, file_changes in _by_file(changes).items():
-        path = root / rel
+        path = _file(root, rel)
         new = _rewrite(_read(path), file_changes)
-        with path.open("w", encoding="utf-8", newline="") as f:
+        rewrites.append((rel, new))
+    for rel, new in rewrites:
+        with _file(root, rel).open("w", encoding="utf-8", newline="") as f:
             f.write(new)
-        edited.append(rel)
-    return edited
+    return [rel for rel, _ in rewrites]
 
 
 def render_diff(root: Path, changes: list[Change]) -> str:
     chunks = []
     for rel, file_changes in sorted(_by_file(changes).items()):
-        old = _read(root / rel)
+        old = _read(_file(root, rel))
         new = _rewrite(old, file_changes)
         chunks.extend(
             difflib.unified_diff(

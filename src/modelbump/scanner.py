@@ -164,7 +164,7 @@ def list_files(root: Path) -> list[str]:
             check=True,
         ).stdout
         files = sorted({f for f in out.decode("utf-8", "replace").split("\0") if f})
-        return [f for f in files if (root / f).is_file()]
+        return files
     except (OSError, subprocess.CalledProcessError):
         pass
     files = []
@@ -173,6 +173,22 @@ def list_files(root: Path) -> list[str]:
         for name in filenames:
             files.append(Path(dirpath, name).relative_to(root).as_posix())
     return sorted(files)
+
+
+def repository_file(root: Path, rel: str) -> Path | None:
+    """Select a regular file without following links under the scan root."""
+    relative = Path(rel)
+    if relative.anchor or ".." in relative.parts or not relative.parts:
+        return None
+    path = root
+    try:
+        for part in relative.parts:
+            path /= part
+            if path.is_symlink():
+                return None
+        return path if path.is_file() and path.resolve(strict=True).is_relative_to(root.resolve()) else None
+    except OSError:
+        return None
 
 
 def read_text(path: Path) -> str | None:
@@ -337,7 +353,8 @@ def scan(root: Path, catalog: Catalog, config: Config, paths: list[str] | None =
             continue
         if config.rule_for(rel) is None:
             continue
-        text = read_text(root / rel)
+        path = repository_file(root, rel)
+        text = read_text(path) if path is not None else None
         if text is not None:
             occurrences.extend(scan_text(rel, text, matcher))
     return occurrences
