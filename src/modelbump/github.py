@@ -13,9 +13,11 @@ import datetime as dt
 import json
 import logging
 import os
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from .catalog import Catalog
 from .config import Config
@@ -73,6 +75,37 @@ def _gh() -> str:
     return os.environ.get("MODELBUMP_GH", "gh")
 
 
+def _repository_for_url(origin: str) -> str:
+    if "://" not in origin:
+        host, separator, path = origin.partition(":")
+        if separator and "/" not in host:
+            origin = f"ssh://{host}/{path}"
+    try:
+        parsed = urlsplit(origin)
+        path = parsed.path.strip("/").removesuffix(".git")
+        if (
+            parsed.scheme in {"http", "https", "ssh", "git"}
+            and parsed.hostname
+            and re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+", path)
+        ):
+            return f"{parsed.hostname}/{path}"
+    except ValueError:
+        pass
+    raise GitHubError("origin must identify the GitHub repository for pull requests")
+
+
+def _origin_repository(root: Path) -> str:
+    entries = _run(["git", "config", "--get-regexp", r"^remote\.origin\.(url|pushurl)$"], root)
+    repositories = {_repository_for_url(line.split(maxsplit=1)[1]) for line in entries.splitlines()}
+    if len(repositories) != 1:
+        raise GitHubError("origin fetch and push URLs must identify the same GitHub repository")
+    return repositories.pop()
+
+
+def _run_gh(args: list[str], root: Path, repository: str, *, input: str | None = None) -> str:
+    return _run([_gh(), *args, "--repo", repository], root, input=input)
+
+
 def _commit_message(group: Group, config: Config, path_prefix: str = "") -> str:
     prefix = config.pull_requests.commit_message_prefix.strip()
     title = group.title()
@@ -85,14 +118,17 @@ def _commit_message(group: Group, config: Config, path_prefix: str = "") -> str:
     return "\n".join(lines) + "\n"
 
 
-def _ensure_labels(root: Path, labels: tuple[str, ...]) -> tuple[list[str], list[str]]:
+def _ensure_labels(root: Path, repository: str, labels: tuple[str, ...]) -> tuple[list[str], list[str]]:
     """Create missing labels. Returns (labels to apply, labels that couldn't be
     created). Creating labels needs the token's ``issues: write`` permission;
     passing a label that doesn't exist to ``gh pr create`` would fail the PR."""
     if not labels:
         return [], []
     try:
-        existing = {l["name"] for l in json.loads(_run([_gh(), "label", "list", "--json", "name", "--limit", "500"], root))}
+        existing = {
+            label["name"]
+            for label in json.loads(_run_gh(["label", "list", "--json", "name", "--limit", "500"], root, repository))
+        }
     except (GitHubError, ValueError) as e:
         log.warning("could not list labels: %s", e)
         return [], list(labels)
@@ -102,7 +138,7 @@ def _ensure_labels(root: Path, labels: tuple[str, ...]) -> tuple[list[str], list
             usable.append(label)
             continue
         try:
-            _run([_gh(), "label", "create", label, "--description", "Model slug updates by ModelBump"], root)
+            _run_gh(["label", "create", label, "--description", "Model slug updates by ModelBump"], root, repository)
             usable.append(label)
         except GitHubError as e:
             log.warning("could not create label %s: %s", label, e)
@@ -145,10 +181,10 @@ def _remote_branch(root: Path, tip: str | None, base_sha: str) -> _RemoteBranch 
     try:
         merge_base = _run(["git", "merge-base", base_sha, tip], root).strip()
     except GitHubError:
-        return _RemoteBranch(tip, None, foreign=False)
+        return _RemoteBranch(tip, None, foreign=True)
     commits = _run(["git", "rev-list", f"{merge_base}..{tip}"], root).split()
-    message = _run(["git", "log", "-1", "--format=%B", tip], root)
-    foreign = len(commits) != 1 or f"{COMMIT_TRAILER}:" not in message
+    trailer = _run(["git", "log", "-1", f"--format=%(trailers:key={COMMIT_TRAILER},valueonly)", tip], root)
+    foreign = len(commits) != 1 or not trailer.strip()
     return _RemoteBranch(tip, _patch_id(root, merge_base, tip), foreign)
 
 
@@ -183,19 +219,29 @@ def open_pull_requests(
     if head_sha != base_sha:
         raise GitHubError(f"run ModelBump with {base!r} checked out (HEAD is {start!r}) so edits apply cleanly")
 
+    repository = _origin_repository(root)
     prs = json.loads(
-        _run(
-            [_gh(), "pr", "list", "--state", "all", "--json", "number,headRefName,url,state", "--limit", "1000"],
+        _run_gh(
+            [
+                "pr", "list", "--state", "all", "--json",
+                "number,headRefName,baseRefName,isCrossRepository,url,state", "--limit", "1000",
+            ],
             root,
+            repository,
         )
     )
     remote_tips = {} if dry_run else _remote_branches(root, prefs.branch_prefix)
     path_prefix = _run(["git", "rev-parse", "--show-prefix"], root).strip()
-    mine = [p for p in prs if p["headRefName"].startswith(prefs.branch_prefix + "/")]
+    mine = [
+        p for p in prs
+        if p.get("isCrossRepository") is False
+        and p.get("baseRefName") == base
+        and p["headRefName"].startswith(prefs.branch_prefix + "/")
+    ]
     ours = {p["headRefName"]: p for p in mine if p["state"].upper() == "OPEN"}
     closed = {p["headRefName"]: p for p in mine if p["state"].upper() == "CLOSED"}
     open_count = len(ours)
-    labels, missing_labels = (list(prefs.labels), []) if dry_run else _ensure_labels(root, prefs.labels)
+    labels, missing_labels = (list(prefs.labels), []) if dry_run else _ensure_labels(root, repository, prefs.labels)
     label_note = (
         f"labels {', '.join(missing_labels)} not applied; give the workflow `issues: write` so ModelBump can "
         "create them"
@@ -229,7 +275,7 @@ def open_pull_requests(
                 continue
 
             remote = _remote_branch(root, remote_tips.get(branch), base_sha)
-            if remote and remote.foreign:
+            if (existing and remote is None) or (remote and remote.foreign):
                 # Like Dependabot: once someone else pushes to the branch, hands off.
                 results.append(
                     PullRequestResult(
@@ -240,7 +286,7 @@ def open_pull_requests(
                 continue
             _run(["git", "checkout", "-q", "-B", branch, base_sha], root)
             files = apply_changes(root, g.changes)
-            _run(["git", "add", "--", *files], root)
+            _run(["git", "--literal-pathspecs", "add", "--", *files], root)
             _run(["git", "commit", "-q", "-F", "-"], root, input=_commit_message(g, config, path_prefix))
             # Same edits as the pushed branch (even if the base moved elsewhere):
             # don't force-push, so reviewers and CI aren't disturbed. Edits whose
@@ -257,10 +303,13 @@ def open_pull_requests(
             if len(body) > MAX_BODY:
                 body = body[:MAX_BODY] + "\n\n…(truncated)"
             if existing:
-                _run([_gh(), "pr", "edit", str(existing["number"]), "--title", title, "--body-file", "-"], root, input=body)
+                _run_gh(
+                    ["pr", "edit", str(existing["number"]), "--title", title, "--body-file", "-"],
+                    root, repository, input=body,
+                )
                 result = PullRequestResult(branch, title, "updated", existing["url"])
             else:
-                cmd = [_gh(), "pr", "create", "--base", base, "--head", branch, "--title", title, "--body-file", "-"]
+                cmd = ["pr", "create", "--base", base, "--head", branch, "--title", title, "--body-file", "-"]
                 for label in labels:
                     cmd += ["--label", label]
                 if prefs.reviewers:
@@ -268,7 +317,7 @@ def open_pull_requests(
                 if prefs.assignees:
                     cmd += ["--assignee", ",".join(prefs.assignees)]
                 try:
-                    url = _run(cmd, root, input=body).strip().splitlines()[-1]
+                    url = _run_gh(cmd, root, repository, input=body).strip().splitlines()[-1]
                 except GitHubError as e:
                     if "not permitted to create or approve pull requests" in str(e):
                         raise GitHubError(
@@ -282,17 +331,23 @@ def open_pull_requests(
             results.append(result)
 
             stem = g.branch_stem(prefs.branch_prefix)
-            for other_branch, other in ours.items():
+            for other_branch, other in list(ours.items()):
                 if other_branch != branch and other_branch.startswith(stem):
-                    _run(
+                    old = _remote_branch(root, remote_tips.get(other_branch), base_sha)
+                    if old is None or old.foreign:
+                        continue
+                    _run_gh(
                         [
-                            _gh(), "pr", "close", str(other["number"]), "--delete-branch",
+                            "pr", "close", str(other["number"]),
                             "--comment", f"Superseded by {result.url or branch}.",
                         ],
                         root,
+                        repository,
                     )  # fmt: skip
+                    ref = f"refs/heads/{other_branch}"
+                    _run(["git", "push", "-q", f"--force-with-lease={ref}:{old.tip}", "origin", f":{ref}"], root)
                     open_count -= 1
-            ours = {b: p for b, p in ours.items() if b == branch or not b.startswith(stem)}
+                    del ours[other_branch]
     finally:
         # Only ModelBump's own edits can be uncommitted here (the tree was clean
         # at the start), so forcing the checkout cannot lose user work.
