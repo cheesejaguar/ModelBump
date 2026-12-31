@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/cheesejaguar/ModelBump/actions/workflows/ci.yml/badge.svg)](https://github.com/cheesejaguar/ModelBump/actions/workflows/ci.yml)
 
-Dependabot for hard-coded LLM model IDs. ModelBump finds model slugs in your
+ModelBump discovers model references and evaluates replacements against your application. Compare quality, speed, context, and cost before reviewing a migration. The existing catalog workflow still finds model slugs in your
 code and config (`"claude-opus-5"`, `"anthropic/claude-sonnet-4.5"`,
 `"us.anthropic.claude-sonnet-4-20250514-v1:0"`, `"gpt-4o-2024-08-06"`,
 `"deepseek-ai/DeepSeek-V3.2"`, …) and opens one pull request per update:
@@ -13,6 +13,21 @@ code and config (`"claude-opus-5"`, `"anthropic/claude-sonnet-4.5"`,
 
 **Website and live demo: [cheesejaguar.github.io/ModelBump](https://cheesejaguar.github.io/ModelBump/)**.
 Paste your code and see what would change.
+
+## Evaluate a migration
+
+From a checkout of this branch, run the synthetic bookstore example without credentials.
+
+```bash
+uv run modelbump evaluate -C examples/lifecycle --offline --diff \
+  --report-json /tmp/evaluation.json --html /tmp/comparison.html
+```
+
+Open the HTML file to compare the two models and expand individual trials. The example intentionally evaluates an older, less expensive model. Its responses, timings and volume are synthetic. The decision applies only to this fixture.
+
+[Set up your own suite](docs/evaluation.md) · [JSON contract](docs/evaluation-v1.schema.json) · [Implementation and research](docs/lifecycle-progress.md)
+
+Evaluation is opt-in. The existing `plan`, `apply` and `pr` commands still use catalog strategies independently of suite results. Use `evaluate --open-pr` for an evidence-gated draft. The evaluation features require this revision until a release includes them.
 
 ## Add it to a repository
 
@@ -96,7 +111,7 @@ These are the choices ModelBump makes when your config doesn't say otherwise:
 ```yaml
 - uses: cheesejaguar/ModelBump@v0
   with:
-    command: pr              # pr | plan | apply
+    command: pr              # pr | plan | apply | evaluate
     path: services/api       # scan a subdirectory (monorepos)
   env:
     ARTIFICIAL_ANALYSIS_API_KEY: ${{ secrets.ARTIFICIAL_ANALYSIS_API_KEY }}
@@ -104,7 +119,9 @@ These are the choices ModelBump makes when your config doesn't say otherwise:
 
 | Input | Default | |
 |---|---|---|
-| `command` | `pr` | `pr` opens or refreshes pull requests, `plan` only reports, `apply` edits the checkout for your own later steps |
+| `command` | `pr` | `pr` opens or refreshes pull requests, `plan` only reports, `apply` edits the checkout for your own later steps, and `evaluate` runs a paired offline suite |
+| `suite` | `.modelbump/suite.json` | Manifest relative to `path` for `evaluate` |
+| `fail-on-regression` | `false` | Fail `evaluate` on a rejected candidate or a regressed case |
 | `path` | `.` | Directory to scan |
 | `config` | | Config file, if not `.github/modelbump.yml` |
 | `strategy` | | Override the strategy for every path |
@@ -118,6 +135,8 @@ These are the choices ModelBump makes when your config doesn't say otherwise:
 | `updates` | Number of replacements proposed |
 | `pull-requests` | JSON array of PRs created, updated, unchanged or skipped |
 | `report` | Path to the full JSON report |
+| `recommendation` | Decision for `evaluate` |
+| `dashboard` | Standalone HTML file for `evaluate` |
 
 Every run writes a summary to the job page. Optional environment variables:
 `ARTIFICIAL_ANALYSIS_API_KEY` (benchmark scores), `ANTHROPIC_API_KEY` and
