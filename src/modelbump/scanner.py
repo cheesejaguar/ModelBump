@@ -20,6 +20,7 @@ from .config import CONFIG_LOCATIONS, Config, glob_match
 
 DEFAULT_EXCLUDES = (
     ".git/**",
+    "**/.modelbump/**",  # evaluation inputs and offline responses
     "**/node_modules/**",
     "**/.venv/**",
     "**/venv/**",

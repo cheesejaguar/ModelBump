@@ -4,7 +4,7 @@ The review branch `codex/modelbump-lifecycle` starts at 2ca2bbf (security PR #8)
 
 - [x] Audit branches, security changes and reference workflows. Baseline `uv run --locked pytest -q` passed 190 tests. Offline sample proposed seven edits.
 - [x] Validate repository inputs, run paired workloads with budgets, scoring and replay. Five focused tests pass, including resuming 7 of 36 synthetic calls.
-- [ ] Compare trials, gate recommendations, classify references and prepare reviewable migrations.
+- [x] Compare trials, gate recommendations, classify references and prepare reviewable migrations. Eight tests cover paired intervals, all four decisions, billing policy, shutdown and registry protection.
 - [ ] Connect CLI, Action, versioned report contract, history and standalone dashboard.
 - [ ] Exercise synthetic integrations, safety boundaries, build and compatibility, review rendering.
 - [ ] Publish draft for human review and check CI.

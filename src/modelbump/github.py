@@ -197,6 +197,7 @@ def open_pull_requests(
     *,
     base: str | None = None,
     dry_run: bool = False,
+    evaluation: str | None = None,
 ) -> list[PullRequestResult]:
     prefs = config.pull_requests
 
@@ -292,14 +293,14 @@ def open_pull_requests(
             # don't force-push, so reviewers and CI aren't disturbed. Edits whose
             # context changed on the base produce a different patch and rebase.
             unchanged = remote is not None and remote.patch_id == _patch_id(root, base_sha, "HEAD")
-            if existing and unchanged:
+            if existing and unchanged and evaluation is None:
                 results.append(PullRequestResult(branch, title, "unchanged", existing["url"]))
                 continue
             if not unchanged:
                 lease = f"refs/heads/{branch}:{remote.tip if remote else ''}"
                 _run(["git", "push", "-q", f"--force-with-lease={lease}", "origin", f"{branch}:{branch}"], root)
 
-            body = pr_body(g, catalog, config, today, path_prefix=path_prefix)
+            body = evaluation or pr_body(g, catalog, config, today, path_prefix=path_prefix)
             if len(body) > MAX_BODY:
                 body = body[:MAX_BODY] + "\n\n…(truncated)"
             if existing:
@@ -310,6 +311,8 @@ def open_pull_requests(
                 result = PullRequestResult(branch, title, "updated", existing["url"])
             else:
                 cmd = ["pr", "create", "--base", base, "--head", branch, "--title", title, "--body-file", "-"]
+                if evaluation:
+                    cmd.append("--draft")
                 for label in labels:
                     cmd += ["--label", label]
                 if prefs.reviewers:
