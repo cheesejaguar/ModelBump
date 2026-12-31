@@ -3,7 +3,7 @@
 The review branch `codex/modelbump-lifecycle` starts at 2ca2bbf (security PR #8), one commit above main e7a9582. Keep the separate snapshot bot branch independent. No release or deployment.
 
 - [x] Audit branches, security changes and reference workflows. Baseline `uv run --locked pytest -q` passed 190 tests. Offline sample proposed seven edits.
-- [ ] Validate repository inputs, run paired workloads with budgets, scoring and replay.
+- [x] Validate repository inputs, run paired workloads with budgets, scoring and replay. Five focused tests pass, including resuming 7 of 36 synthetic calls.
 - [ ] Compare trials, gate recommendations, classify references and prepare reviewable migrations.
 - [ ] Connect CLI, Action, versioned report contract, history and standalone dashboard.
 - [ ] Exercise synthetic integrations, safety boundaries, build and compatibility, review rendering.

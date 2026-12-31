@@ -5,7 +5,11 @@ description = "Dependabot-style updates for hard-coded LLM model slugs"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
-dependencies = ["PyYAML>=6.0"]
+dependencies = [
+    "jsonschema>=4.23,<5",
+    "pydantic>=2.10,<3",
+    "PyYAML>=6.0",
+]
 
 [project.optional-dependencies]
 # Live listing of first-party Claude model IDs (catalog source "anthropic").
