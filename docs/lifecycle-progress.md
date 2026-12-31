@@ -1,0 +1,18 @@
+# Lifecycle implementation checklist
+
+The review branch `codex/modelbump-lifecycle` starts at 2ca2bbf (security PR #8), one commit above main e7a9582. Keep the separate snapshot bot branch independent. No release or deployment.
+
+- [x] Audit branches, security changes and reference workflows. Baseline `uv run --locked pytest -q` passed 190 tests. Offline sample proposed seven edits.
+- [ ] Validate repository inputs, run paired workloads with budgets, scoring and replay.
+- [ ] Compare trials, gate recommendations, classify references and prepare reviewable migrations.
+- [ ] Connect CLI, Action, versioned report contract, history and standalone dashboard.
+- [ ] Exercise synthetic integrations, safety boundaries, build and compatibility, review rendering.
+- [ ] Publish draft for human review and check CI.
+
+## Design evidence
+
+[Promptfoo assertions](https://www.promptfoo.dev/docs/configuration/expected-outputs/) separate deterministic checks from model-assisted evaluation. [LangSmith](https://docs.langchain.com/langsmith/evaluate-llm-application) organizes experiments around datasets and evaluators. [OpenAI evaluation guidance](https://developers.openai.com/api/docs/guides/evaluation-best-practices) emphasizes representative examples and ongoing measurement. Keep versioned cases in the application, use the same input on both sides and give reviewers case-level changes and uncertainty alongside the mean.
+
+[OpenRouter usage accounting](https://openrouter.ai/docs/cookbook/administration/usage-accounting) exposes token counters and cost. Distinguish measured charges from list-price estimates. [OpenAI retirement guidance](https://developers.openai.com/api/docs/deprecations) distinguishes a notice from shutdown. Use the existing catalog and explicit application constraints, without treating release order as evidence.
+
+The integration point is an exact, evaluated source/target pair tied to the checkout. Preserve ModelBump's scanner, conservative edits, literal staging and scoped PR management. Repository data defines bounded checks, never a shell command. Operators control network access and spend. Consumers should be able to read a versioned report without a Python dependency or access to examples, model outputs or credentials.
