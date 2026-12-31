@@ -7,8 +7,14 @@ branding:
 
 inputs:
   command:
-    description: "pr (open or refresh pull requests), plan (report only) or apply (edit the checkout)"
+    description: "pr (open or refresh pull requests), plan (report only) apply (edit the checkout), or evaluate (paired offline suite)"
     default: pr
+  suite:
+    description: Evaluation manifest relative to path (command evaluate)
+    default: ".modelbump/suite.json"
+  fail-on-regression:
+    description: Fail on a rejected candidate or a case regression
+    default: "false"
   path:
     description: Directory to scan, relative to the repository root (for monorepos)
     default: "."
@@ -35,6 +41,12 @@ inputs:
     default: ${{ github.token }}
 
 outputs:
+  dashboard:
+    description: Path to the standalone HTML comparison for evaluate
+    value: ${{ steps.run.outputs.dashboard }}
+  recommendation:
+    description: Evaluation decision
+    value: ${{ steps.run.outputs.recommendation }}
   updates:
     description: Number of slug replacements proposed
     value: ${{ steps.run.outputs.updates }}
@@ -52,7 +64,7 @@ runs:
       id: python
       shell: bash
       run: |
-        if command -v python3 >/dev/null && python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
+        if command -v python3 >/dev/null && python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
           echo "found=true" >> "$GITHUB_OUTPUT"
         else
           echo "found=false" >> "$GITHUB_OUTPUT"
@@ -71,8 +83,8 @@ runs:
       run: |
         # A private virtualenv, so the job's own Python environment is untouched.
         venv="$RUNNER_TEMP/modelbump-venv"
-        python3 -m venv "$venv"
-        "$venv/bin/python" -m pip install --quiet --disable-pip-version-check "${ACTION_PATH}[anthropic]"
+        python3 -I -m venv "$venv"
+        "$venv/bin/python" -I -m pip install --quiet --disable-pip-version-check "${ACTION_PATH}[anthropic]"
         echo "MODELBUMP_BIN=$venv/bin/modelbump" >> "$GITHUB_ENV"
 
     - name: Run ModelBump
@@ -81,6 +93,8 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.github-token }}
         MB_COMMAND: ${{ inputs.command }}
+        MB_SUITE: ${{ inputs.suite }}
+        MB_REGRESSION: ${{ inputs.fail-on-regression }}
         MB_PATH: ${{ inputs.path }}
         MB_CONFIG: ${{ inputs.config }}
         MB_STRATEGY: ${{ inputs.strategy }}
@@ -90,32 +104,43 @@ runs:
       run: |
         set -euo pipefail
         case "$MB_COMMAND" in
-          pr|plan|apply) ;;
-          *) echo "::error title=ModelBump::command must be pr, plan or apply (got '$MB_COMMAND')"; exit 1 ;;
+          pr|plan|apply|evaluate) ;;
+          *) echo "::error title=ModelBump::command must be pr, plan, apply or evaluate"; exit 1 ;;
         esac
-        report="$RUNNER_TEMP/modelbump-report.json"
+        results=$(mktemp -d "$RUNNER_TEMP/modelbump.XXXXXXXX")
+        report="$results/report.json"
         args=("$MB_COMMAND" -C "$MB_PATH" --summary "$GITHUB_STEP_SUMMARY" --report-json "$report")
-        if [ -n "$MB_CONFIG" ]; then args+=(--config "$MB_CONFIG"); fi
-        if [ -n "$MB_STRATEGY" ]; then args+=(--strategy "$MB_STRATEGY"); fi
-        if [ "$MB_ANNOTATE" = "true" ]; then args+=(--github-annotations); fi
-        if [ "$MB_COMMAND" = "plan" ] && [ "$MB_FAIL" = "true" ]; then args+=(--fail-on-updates); fi
-        if [ "$MB_COMMAND" = "pr" ]; then
-          if [ -n "$MB_BASE" ]; then args+=(--base "$MB_BASE"); fi
-          git config user.name >/dev/null || git config user.name "github-actions[bot]"
-          git config user.email >/dev/null || git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # Comparing with existing ModelBump branches needs history.
-          if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then git fetch --quiet --unshallow; fi
+        if [ "$MB_COMMAND" = "evaluate" ]; then
+          unset GH_TOKEN MODELBUMP_API_KEY
+          args+=(--offline "--suite=$MB_SUITE" --html "$results/dashboard.html")
+          if [ "$MB_REGRESSION" = "true" ]; then args+=(--fail-on-regression); fi
+        else
+          if [ -n "$MB_CONFIG" ]; then args+=(--config "$MB_CONFIG"); fi
+          if [ -n "$MB_STRATEGY" ]; then args+=(--strategy "$MB_STRATEGY"); fi
+          if [ "$MB_ANNOTATE" = "true" ]; then args+=(--github-annotations); fi
+          if [ "$MB_COMMAND" = "plan" ] && [ "$MB_FAIL" = "true" ]; then args+=(--fail-on-updates); fi
+          if [ "$MB_COMMAND" = "pr" ]; then
+            if [ -n "$MB_BASE" ]; then args+=(--base "$MB_BASE"); fi
+            git config user.name >/dev/null || git config user.name "github-actions[bot]"
+            git config user.email >/dev/null || git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            # Comparing with existing ModelBump branches needs history.
+            if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then git fetch --quiet --unshallow; fi
+          fi
         fi
-
         status=0
         "$MODELBUMP_BIN" "${args[@]}" || status=$?
 
         if [ -f "$report" ]; then
+          if [ -f "$results/dashboard.html" ]; then echo "dashboard=$results/dashboard.html" >> "$GITHUB_OUTPUT"; fi
           echo "report=$report" >> "$GITHUB_OUTPUT"
-          python3 - "$report" >> "$GITHUB_OUTPUT" <<'PY'
+          python3 -I - "$report" >> "$GITHUB_OUTPUT" <<'PY'
         import json, sys
         r = json.load(open(sys.argv[1]))
-        print(f"updates={len(r['changes'])}")
+        if "recommendation" in r:
+            print(f"recommendation={r['recommendation']}")
+            print(f"updates={r['changes']}")
+        else:
+            print(f"updates={len(r['changes'])}")
         print(f"pull-requests={json.dumps(r.get('pull_requests', []))}")
         PY
         fi

@@ -47,6 +47,7 @@ class Result(Strict):
     incumbent: Target
     candidate: Target
     policy: Policy
+    provisional: bool
     trials: int
     cases: int
     monthly_requests: float
@@ -121,6 +122,7 @@ def compare(
         incumbent=s.incumbent,
         candidate=s.candidate,
         policy=p,
+        provisional=s.provisional,
         trials=s.trials,
         cases=len(cases),
         monthly_requests=s.monthly,
@@ -189,6 +191,8 @@ def compare(
     if reject:
         result.recommendation = "reject"
         result.reasons = reject
+    elif s.provisional:
+        result.reasons.append("Replace provisional cases with reviewed workload data.")
     elif inventory.blockers:
         result.reasons.extend(inventory.blockers)
     elif p.require_billed and (a.estimated_calls or b.estimated_calls):

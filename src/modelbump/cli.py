@@ -64,6 +64,9 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"modelbump {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
+    from .lifecycle.arguments import arguments
+
+    arguments(sub.add_parser("evaluate", help="compare an incumbent and candidate on a repository suite"))
     p = sub.add_parser("scan", help="list model slugs found in the repository")
     _common(p)
     p.add_argument("--json", action="store_true")
@@ -218,7 +221,14 @@ def cmd_init(args) -> int:
     return 0
 
 
+def cmd_evaluate(args) -> int:
+    from .lifecycle.command import command
+
+    return command(args)
+
+
 COMMANDS = {
+    "evaluate": cmd_evaluate,
     "scan": cmd_scan,
     "plan": cmd_plan,
     "apply": cmd_apply,

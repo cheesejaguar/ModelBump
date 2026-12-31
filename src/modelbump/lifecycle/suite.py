@@ -201,6 +201,7 @@ class Suite(Strict):
     dataset: Text
     fixtures: Text | None = None
     system: Text
+    provisional: bool = False
     trials: int = Field(default=3, ge=1, le=100)
     max_tokens: int = Field(default=512, ge=1, le=65536)
     monthly_requests: int | None = Field(default=None, ge=1, le=10**12)
