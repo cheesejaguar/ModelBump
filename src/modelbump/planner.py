@@ -305,7 +305,7 @@ def build_plan(occurrences: list[Occurrence], catalog: Catalog, config: Config, 
                 cache[key] = str(e)
         candidates = cache[key]
         reason = candidates if isinstance(candidates, str) else None
-        candidates = [] if reason else candidates
+        candidates = [] if isinstance(candidates, str) else candidates
 
         unrenderable: list[str] = []
         weights = rule.cost_optimized.price_weights

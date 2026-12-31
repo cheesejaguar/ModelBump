@@ -128,10 +128,10 @@ def cost_optimized(
             continue
         if policy.require_context and model.context and m.context and m.context < model.context:
             continue
-        pool.append((m, price))
+        pool.append((m, price, m.score))
 
     if policy.prefer == "best-score":
-        pool.sort(key=lambda mp: (-mp[0].score, mp[1], -(mp[0].released or dt.date.min).toordinal()))
+        pool.sort(key=lambda mp: (-mp[2], mp[1], -(mp[0].released or dt.date.min).toordinal()))
     else:
-        pool.sort(key=lambda mp: (mp[1], -mp[0].score, -(mp[0].released or dt.date.min).toordinal()))
-    return [Candidate(m, update_type(model.identity, m.identity)) for m, _ in pool]
+        pool.sort(key=lambda mp: (mp[1], -mp[2], -(mp[0].released or dt.date.min).toordinal()))
+    return [Candidate(m, update_type(model.identity, m.identity)) for m, _, _ in pool]

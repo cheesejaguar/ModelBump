@@ -12,7 +12,7 @@ from typing import Literal
 from ..catalog import Catalog, Model, load_bundled_seed, load_openrouter
 from ..config import Config, find_config, load_config
 from ..planner import Change, Plan
-from ..scanner import Occurrence, repository_file, scan
+from ..scanner import Occurrence, read_text, repository_file, scan
 from ..sources import bundled_openrouter
 from .suite import Case, Strict, Suite, Target
 
@@ -109,6 +109,10 @@ def inspect(
         blockers.append(
             "Update provider routing, credentials and request serialization."
         )
+    if a.token_parameter != b.token_parameter:
+        blockers.append(
+            f"Change {a.token_parameter} to {b.token_parameter} and re-evaluate the updated request."
+        )
     if a.api != b.api:
         blockers.append(
             "Migrate the API endpoint, request parameters and response parser."
@@ -135,6 +139,31 @@ def inspect(
     occurrences = [o for o in scan(root, catalog, config) if o.path not in exclude]
     selected = [o for o in occurrences if o.text == a.model]
     counts = Counter(category(o) for o in selected)
+    parameters = set()
+    for filename in {
+        o.path for o in selected if category(o) in {"code", "configuration", "fallback"}
+    }:
+        source = repository_file(root, filename)
+        body = (read_text(source) if source else None) or ""
+        parameters.update(
+            re.findall(
+                r"""\b(temperature|reasoning_effort|max_tokens|max_completion_tokens)\b["']?\s*[:=]""",
+                body,
+            )
+        )
+    for param in sorted(parameters):
+        if (
+            param in {"max_tokens", "max_completion_tokens"}
+            and param != b.token_parameter
+        ):
+            blockers.append(
+                f"Review {param} in the application against {b.token_parameter}."
+            )
+        if (
+            param in {"temperature", "reasoning_effort"}
+            and param.removesuffix("_effort") not in b.capabilities
+        ):
+            blockers.append(f"Confirm {param} support or remove the parameter.")
     if counts["pricing_or_registry"]:
         notes.append(
             "Review pricing and registry entries manually. Keep historical rates intact."

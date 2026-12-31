@@ -16,7 +16,7 @@ from .config import Config, ConfigError, load_config
 from .editor import StaleFileError, apply_changes, render_diff
 from .github import GitHubError, open_pull_requests
 from .planner import Plan, build_plan
-from .report import annotations, catalog_text, model_json, plan_json, plan_text, scan_text, summary_markdown
+from .report import annotations as plan_annotations, catalog_text, model_json, plan_json, plan_text, scan_text, summary_markdown
 from .scanner import scan
 
 log = logging.getLogger("modelbump")
@@ -44,7 +44,7 @@ def _outputs(p: argparse.ArgumentParser) -> None:
 
 def _write_outputs(args, plan: Plan, results: list | None = None) -> None:
     if args.github_annotations:
-        text = annotations(plan)
+        text = plan_annotations(plan)
         if text:
             print(text)
     if args.summary:
@@ -124,7 +124,7 @@ def cmd_scan(args) -> int:
     if args.json:
         rows = []
         for o in occurrences:
-            model, slug = catalog.lookup(o.text)
+            model, slug = catalog.index()[o.text]
             rows.append(
                 {
                     "path": o.path,

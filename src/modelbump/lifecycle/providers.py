@@ -27,7 +27,7 @@ def workload(suite: Suite, case: Case, index: int, trial: int) -> Work:
             {"role": "system", "content": suite.system},
             {"role": "user", "content": case.prompt},
         ],
-        "max_tokens": suite.max_tokens,
+        suite.incumbent.token_parameter: suite.max_tokens,
     }
     if case.tools:
         payload["tools"] = [

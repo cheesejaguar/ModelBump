@@ -313,6 +313,15 @@
           "title": "Api",
           "type": "string"
         },
+        "token_parameter": {
+          "default": "max_tokens",
+          "enum": [
+            "max_tokens",
+            "max_completion_tokens"
+          ],
+          "title": "Token Parameter",
+          "type": "string"
+        },
         "capabilities": {
           "default": [],
           "items": {
@@ -622,6 +631,7 @@
     }
   },
   "required": [
+    "version",
     "workload_id",
     "run_id",
     "mode",
@@ -639,7 +649,16 @@
     "reserved_usd",
     "error",
     "records",
-    "inventory"
+    "inventory",
+    "metrics",
+    "pairs",
+    "quality_delta",
+    "ci95",
+    "savings_usd",
+    "net_value_usd",
+    "recommendation",
+    "reasons",
+    "changes"
   ],
   "title": "Result",
   "type": "object"

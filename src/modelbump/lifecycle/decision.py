@@ -7,7 +7,7 @@ import random
 from statistics import fmean
 from typing import Literal
 
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
 from .migration import Inventory
 from .runner import Budget, Trial
@@ -39,6 +39,7 @@ class Pair(Strict):
 
 
 class Result(Strict):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     version: Literal["modelbump.evaluation.v1"] = "modelbump.evaluation.v1"
     workload_id: str
     run_id: str

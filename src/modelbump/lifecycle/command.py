@@ -7,14 +7,16 @@ import json
 import sys
 from decimal import Decimal
 
+from pydantic import ValidationError
+
 from ..editor import render_diff
 from ..github import open_pull_requests
 from .decision import Result, compare
 from .migration import category, inspect
 from .providers import Chat, Fixture
 from .render import dashboard, markdown
-from .runner import Budget, atomic, private_directory, run
-from .suite import load
+from .runner import Budget, atomic, private_directory, run, workload_id
+from .suite import Case, Check, Policy, Reply, Suite, Target, load
 
 
 def execute(args) -> int:
@@ -44,6 +46,9 @@ def execute(args) -> int:
         else None
     )
     adapter = Chat(args.endpoint) if live else Fixture(fixtures)
+    if previous and previous.workload_id != workload_id(suite, cases, adapter):
+        print("The previous report uses a different workload.", file=sys.stderr)
+        return 1
     key, records = run(suite, cases, adapter, budget, cache)
     result = compare(
         suite, cases, key, budget, records, inventory, today.isoformat(), live
@@ -59,9 +64,6 @@ def execute(args) -> int:
             raise ValueError("unsafe summary")
         with args.summary.open("a", encoding="utf8") as f:
             f.write(evidence)
-    if previous and previous.workload_id != key:
-        print("The previous report uses a different workload.", file=sys.stderr)
-        return 1
     if args.html:
         atomic(args.html, dashboard(result, previous))
     print(data if args.json else evidence, end="")
@@ -91,6 +93,22 @@ def execute(args) -> int:
 def command(args) -> int:
     try:
         return execute(args)
+    except ValidationError as exc:
+        # Print only known field names and indexes. Extra keys and input values can contain secrets.
+        fields = set().union(
+            *(set(m.model_fields) for m in (Case, Check, Policy, Reply, Suite, Target))
+        )
+        error = exc.errors(
+            include_input=False, include_context=False, include_url=False
+        )[0]
+        field = ".".join(
+            str(k) for k in error["loc"] if isinstance(k, int) or k in fields
+        )
+        print(
+            f"modelbump: invalid {field or 'evaluation data'} ({error['type']})",
+            file=sys.stderr,
+        )
+        return 1
     except Exception:  # noqa: BLE001 - never log repository values, API errors or responses
         print(
             "modelbump: evaluation failed. Check suite and fixtures, output paths, budget and operator settings.",

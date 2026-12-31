@@ -178,3 +178,136 @@ def test_no_redirects_or_implicit_spend(tmp_path, server):
     assert requests == []
     proc = cli(tmp_path, *args, "--max-usd", "1", "--reserve-usd", ".01", status=1)
     assert json.loads(proc.stdout)["error"] == "provider_error" and len(requests) == 1
+
+
+def test_historical_migration_shape(tmp_path):
+    # Synthetic repo spanning UI, runtime, settings, tests and a budget table.
+    minimal(tmp_path)
+    (tmp_path / "router.ts").write_text(
+        'client.send({model:"gpt-5.4-mini",max_tokens:650,temperature:0.2})'
+    )
+    (tmp_path / "panel.tsx").write_text('const selection = "gpt-5.4-mini"')
+    (tmp_path / "budget.ts").write_text('const prices = {"gpt-5.4-mini": [2, 8]}')
+    (tmp_path / "config.yaml").write_text("fallback: gpt-5.4-mini\n")
+    (tmp_path / "model.test.ts").write_text('if (model === "gpt-5.4-mini") {}')
+    suite = json.loads((tmp_path / NAME).read_text())
+    suite["candidate"]["token_parameter"] = "max_completion_tokens"
+    (tmp_path / NAME).write_text(json.dumps(suite))
+    reply = {
+        "text": "private-answer",
+        "latency_ms": 12,
+        "input_tokens": 12,
+        "output_tokens": 5,
+    }
+    fixtures = {
+        target["model"]: [[dict(reply, billed_usd=cost)] for _ in range(2)]
+        for target, cost in [(suite["incumbent"], 0.01), (suite["candidate"], 0.002)]
+    }
+    (tmp_path / suite["fixtures"]).write_text(json.dumps(fixtures))
+    r = json.loads(cli(tmp_path, "--json").stdout)
+    assert r["recommendation"] == "investigate" and r["changes"] == 0
+    assert r["inventory"]["counts"] == {
+        "code": 2,
+        "comparison": 1,
+        "pricing_or_registry": 1,
+        "fallback": 1,
+    }
+    assert "temperature" in str(r["reasons"]) and "max_completion_tokens" in str(
+        r["reasons"]
+    )
+    (tmp_path / "router.ts").write_text(
+        'client.send({model:"gpt-5.4-mini",max_completion_tokens:650})'
+    )
+    suite["incumbent"]["token_parameter"] = "max_completion_tokens"
+    (tmp_path / NAME).write_text(json.dumps(suite))
+    diff = cli(tmp_path, "--diff").stdout
+    assert (
+        "+++ b/panel.tsx" in diff
+        and "+++ b/config.yaml" in diff
+        and "+++ b/router.ts" in diff
+    )
+    assert "budget.ts" not in diff and "model.test.ts" not in diff
+
+
+def test_reviewed_and_placeholder_lanes(tmp_path):
+    minimal(tmp_path)
+    suite = json.loads((tmp_path / NAME).read_text())
+    # Independent synthetic parcel classifications. No external case material.
+    items = [
+        {
+            "prompt": f"Route parcel {i} to the blue bay",
+            "critical": True,
+            "checks": [
+                {
+                    "op": "set_f1",
+                    "path": ["destinations"],
+                    "expected": ["blue", "inbound"],
+                },
+                {"op": "at_least", "path": ["count"], "expected": 1},
+            ],
+        }
+        for i in range(33)
+    ]
+    (tmp_path / suite["dataset"]).write_text(json.dumps(items))
+    reply = {
+        "text": '{"destinations":["inbound","blue"],"count":1}',
+        "latency_ms": 10,
+        "input_tokens": 15,
+        "output_tokens": 10,
+    }
+    fixtures = {
+        target["model"]: [[dict(reply, billed_usd=cost)] for _ in items]
+        for target, cost in [(suite["incumbent"], 0.01), (suite["candidate"], 0.002)]
+    }
+    f = tmp_path / suite["fixtures"]
+    f.write_text(json.dumps(fixtures))
+    suite["provisional"] = True
+    (tmp_path / NAME).write_text(json.dumps(suite))
+    assert json.loads(cli(tmp_path, "--json").stdout)["recommendation"] == "investigate"
+    suite["provisional"] = False
+    (tmp_path / NAME).write_text(json.dumps(suite))
+    assert json.loads(cli(tmp_path, "--json").stdout)["recommendation"] == "upgrade"
+    fixtures[suite["candidate"]["model"]][24][0]["text"] = (
+        '{"destinations":["outbound"],"count":0}'
+    )
+    f.write_text(json.dumps(fixtures))
+    report = json.loads(
+        cli(tmp_path, "--json", "--fail-on-regression", status=2).stdout
+    )
+    assert report["recommendation"] == "reject" and report["pairs"][24][
+        "new_failures"
+    ] == [1, 2]
+
+
+def test_changed_recording_invalidates_cache_but_preserves_history(tmp_path):
+    app = tmp_path / "app"
+    shutil.copytree(EXAMPLE, app)
+    report = tmp_path / "before.json"
+    cache = tmp_path / "cache"
+    cli(app, "--report-json", report, "--cache-dir", cache)
+    f = app / ".modelbump/replies.json"
+    data = json.loads(f.read_text())
+    data["gpt-5-mini"][0][0]["text"] = "private-marker"
+    f.write_text(json.dumps(data))
+    page = tmp_path / "comparison.html"
+    r = json.loads(
+        cli(
+            app, "--json", "--cache-dir", cache, "--previous", report, "--html", page
+        ).stdout
+    )
+    assert r["cache_hits"] == 0 and r["recommendation"] == "reject"
+    assert (
+        "Quality -5.56 pp" in page.read_text()
+        and "private-marker" not in page.read_text()
+    )
+    assert r["run_id"] != json.loads(report.read_text())["run_id"]
+
+
+def test_untrusted_fields_remain_private(tmp_path):
+    minimal(tmp_path)
+    suite = json.loads((tmp_path / NAME).read_text())
+    suite["policy"]["min_quality"] = "private-input"
+    suite["private-key"] = True
+    (tmp_path / NAME).write_text(json.dumps(suite))
+    proc = cli(tmp_path, status=1)
+    assert "private-" not in proc.stderr and "min_quality" in proc.stderr

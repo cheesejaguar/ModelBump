@@ -6,7 +6,7 @@ The review branch `codex/modelbump-lifecycle` starts at 2ca2bbf (security PR #8)
 - [x] Validate repository inputs, run paired workloads with budgets, scoring and replay. Five focused tests pass, including resuming 7 of 36 synthetic calls.
 - [x] Compare trials, gate recommendations, classify references and prepare reviewable migrations. Eight tests cover paired intervals, all four decisions, billing policy, shutdown and registry protection.
 - [x] Connect CLI, Action, versioned report contract, history and standalone dashboard. Checked CLI, Action shell, local HTTP retries and JSON Schema. Chromium at 375 and 1150 px passed case expansion and filtering.
-- [ ] Exercise synthetic integrations, safety boundaries, build and compatibility, review rendering.
+- [x] Exercise synthetic integrations, safety boundaries, build and compatibility, review rendering. 208 tests passed locally on each of Python 3.10, 3.12 and 3.13. Wheel and offline site built, installed wheel ran both examples. Ruff core rules, ty with extras, pip-audit on locked dependencies, Bandit medium and higher on lifecycle and diff checks passed.
 - [ ] Publish draft for human review and check CI.
 
 ## Design evidence

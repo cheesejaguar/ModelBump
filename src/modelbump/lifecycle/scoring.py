@@ -43,6 +43,26 @@ def _words(text: str) -> str:
     return " " + " ".join(re.findall(r"\w+", text.casefold())) + " "
 
 
+def cosine(vectors: dict[str, list[float]], reference: str, text: str) -> float:
+    """Cosine of pooled repository-owned domain embeddings. Unknown words contribute zero."""
+    from collections import Counter
+
+    def pool(sentence):
+        counts = Counter(re.findall(r"\w+", sentence.casefold()))
+        result = [0.0] * len(next(iter(vectors.values())))
+        for word, count in counts.items():
+            if word in vectors:
+                for i, v in enumerate(vectors[word]):
+                    result[i] += count * v
+        return result
+
+    a, b = pool(reference), pool(text)
+    norm = math.hypot(*a) * math.hypot(*b)
+    if not norm:
+        return 0.0
+    return max(0.0, min(1.0, sum(x * y for x, y in zip(a, b)) / norm))
+
+
 def evaluate(check: Check, reply: Reply) -> float:
     want = check.expected
     if check.op == "calls":
@@ -69,6 +89,8 @@ def evaluate(check: Check, reply: Reply) -> float:
         return float(any(fingerprint(actual) == fingerprint(v) for v in want))
     if check.op == "at_least":
         return float(type(actual) in (int, float) and actual >= want)
+    if check.op == "cosine":
+        return cosine(check.vectors, want, actual) if isinstance(actual, str) else 0.0
     if check.op == "concepts":
         if not isinstance(actual, str):
             return 0.0

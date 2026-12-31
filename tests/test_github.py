@@ -273,3 +273,39 @@ def test_missing_label_permission_still_opens_the_pr(project, catalog, today, gh
     create = gh.calls("pr", "create")[0]
     assert create[create.index("--label") + 1] == "dependencies"  # existing label still applied
     assert "llm-models" not in create
+
+
+def test_evaluated_draft_uses_safe_git_path_and_evidence(project, gh):
+    import datetime as dt
+    import shutil
+
+    from modelbump.lifecycle.decision import compare
+    from modelbump.lifecycle.migration import inspect
+    from modelbump.lifecycle.providers import Fixture
+    from modelbump.lifecycle.render import markdown
+    from modelbump.lifecycle.runner import Budget, run
+    from modelbump.lifecycle.suite import load
+    from decimal import Decimal
+    from pathlib import Path
+
+    example = Path(__file__).parents[1] / "examples/lifecycle"
+    shutil.copytree(example, project, dirs_exist_ok=True)
+    git(project, "add", ".")
+    git(project, "commit", "-qm", "Add evaluation inputs")
+    today = dt.date(2026, 12, 31)
+    name = ".modelbump/suite.json"
+    suite, cases, replies = load(project, name, False)
+    inventory, plan, config, catalog = inspect(project, suite, cases, name, today)
+    budget = Budget(36, Decimal(0), Decimal(0))
+    key, records = run(suite, cases, Fixture(replies), budget)
+    result = compare(suite, cases, key, budget, records, inventory, today.isoformat(), False)
+    assert result.recommendation == "upgrade"
+    [created] = open_pull_requests(plan, project, catalog, config, today, evaluation=markdown(result))
+    assert "--draft" in gh.calls("pr", "create")[0]
+    body = gh.read()["prs"][0]["body"]
+    assert "Rollback" in body and "p95" in body and result.run_id in body
+    assert "bookstore" not in body and "BK9" not in body
+    head = "origin/" + created.branch
+    assert git(project, "diff", "--name-only", "main", head).strip() == "router.ts"
+    assert git(project, "show", head + ":router.ts").count('"gpt-5-mini"') == 3
+    assert not git(project, "status", "--porcelain")

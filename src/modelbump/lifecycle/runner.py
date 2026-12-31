@@ -90,6 +90,19 @@ def private_directory(root: Path, path: Path) -> Path:
     return path.resolve()
 
 
+def workload_id(suite: Suite, cases: list[Case], adapter: Adapter) -> str:
+    live = not isinstance(adapter, Fixture)
+    return fingerprint(
+        [
+            "runner-v1",
+            live,
+            adapter.identity if live else "fixture",
+            suite.model_dump(),
+            [c.model_dump() for c in cases],
+        ]
+    )
+
+
 def run(
     suite: Suite,
     cases: list[Case],
@@ -98,15 +111,8 @@ def run(
     cache: Path | None = None,
 ) -> tuple[str, list[Trial]]:
     live = not isinstance(adapter, Fixture)
-    key = fingerprint(
-        [
-            "runner-v1",
-            live,
-            adapter.identity,
-            suite.model_dump(),
-            [c.model_dump() for c in cases],
-        ]
-    )
+    key = workload_id(suite, cases, adapter)
+    cache_key = fingerprint([key, adapter.identity])
     records: list[Trial] = []
     for t in range(suite.trials):
         for i, case in enumerate(cases):
@@ -118,7 +124,7 @@ def run(
             )
             for side in sides[::-1] if (i + t) % 2 else sides:
                 target = getattr(suite, side)
-                path = cache / f"{key}-{i}-{t}-{side}.json" if cache else None
+                path = cache / f"{cache_key}-{i}-{t}-{side}.json" if cache else None
                 if path and path.is_file() and not path.is_symlink():
                     item = Trial.model_validate_json(path.read_bytes())
                     if (item.case, item.trial, item.side) != (i, t, side):

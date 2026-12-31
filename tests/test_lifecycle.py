@@ -127,3 +127,35 @@ def test_critical_regression_and_shutdown():
     assert "A critical assertion failed." in r.reasons
     r, _ = decision(lambda s, f: setattr(s.candidate, "retires", "2027-01-01"))
     assert r.inventory.candidate.status == "deprecated" and r.recommendation == "reject"
+
+
+def test_domain_embeddings_and_custom_program():
+    from modelbump.lifecycle.scoring import score
+    from modelbump.lifecycle.suite import Reply
+
+    case = Case.model_validate(
+        {
+            "prompt": "p",
+            "checks": [
+                {
+                    "op": "cosine",
+                    "expected": "delay",
+                    "vectors": {
+                        "delay": [1.0, 0.0],
+                        "late": [0.99, 0.01],
+                        "early": [0.0, 1.0],
+                    },
+                    "threshold": 0.99,
+                },
+                {"op": "contains", "expected": "train"},
+            ],
+            "formula": ["c1", "0.8", "*", "c2", "0.2", "*", "+"],
+        }
+    )
+    reply = Reply(text="late train", input_tokens=8, output_tokens=2, latency_ms=55)
+    result, failed = score(case, reply)
+    assert result > 0.999 and not failed
+    reply.text = "early train"
+    assert score(case, reply) == (0.2, [1])
+    with pytest.raises(ValueError):
+        Case.model_validate({**case.model_dump(), "formula": ["c2", "__import__"]})

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -29,6 +30,7 @@ class Target(Strict):
     input_per_million: Money
     output_per_million: Money
     api: Label
+    token_parameter: Literal["max_tokens", "max_completion_tokens"] = "max_tokens"
     capabilities: list[
         Literal["tools", "json", "vision", "audio", "reasoning", "temperature"]
     ] = []
@@ -40,7 +42,7 @@ class Target(Strict):
         import datetime
 
         for d in [self.deprecated, self.retires]:
-            if d and datetime.date.fromisoformat(d).isoformat() != d:
+            if d is not None and datetime.date.fromisoformat(d).isoformat() != d:
                 raise ValueError("expected ISO date")
         return self
 
@@ -116,11 +118,15 @@ class Check(Strict):
         "schema",
         "calls",
         "concepts",
+        "cosine",
         "set_f1",
         "one_of",
         "at_least",
     ]
     expected: Any
+    vectors: dict[str, list[Annotated[float, Field(ge=-1e6, le=1e6)]]] = Field(
+        default_factory=dict, max_length=5000
+    )
     path: list[str | int] = Field(default_factory=list, max_length=12)
     weight: float = Field(default=1, gt=0, le=1000)
     required: bool = False
@@ -129,6 +135,16 @@ class Check(Strict):
     @model_validator(mode="after")
     def validate_expected(self):
         v = self.expected
+        if self.op == "cosine":
+            dims = {len(vec) for vec in self.vectors.values()}
+            if len(dims) != 1 or not 1 <= next(iter(dims)) <= 512:
+                raise ValueError("expected equal vector dimensions")
+            if not isinstance(v, str) or not any(
+                w in self.vectors for w in re.findall(r"\w+", v.casefold())
+            ):
+                raise ValueError("reference needs an in-vocabulary word")
+        elif self.vectors:
+            raise ValueError("vectors require cosine")
         if self.op == "schema":
             if not isinstance(v, dict):
                 raise ValueError("invalid schema")
@@ -146,7 +162,8 @@ class Check(Strict):
             if self.op == "concepts" and not all(
                 isinstance(g, list)
                 and g
-                and all(isinstance(s, str) and s.strip() for s in g)
+                and len(g) <= 32
+                and all(isinstance(s, str) and re.search(r"\w", s) for s in g)
                 for g in v
             ):
                 raise ValueError("expected concept groups")
@@ -170,7 +187,10 @@ class Case(Strict):
         if self.formula:
             from .scoring import formula
 
-            formula(self.formula, [1.0] * len(self.checks))
+            try:
+                formula(self.formula, [1.0] * len(self.checks))
+            except IndexError:
+                raise ValueError("invalid formula operands") from None
         tools = {t.name: t for t in self.tools}
         if len(tools) != len(self.tools):
             raise ValueError("duplicate tool")
