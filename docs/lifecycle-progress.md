@@ -7,7 +7,13 @@ The review branch `codex/modelbump-lifecycle` starts at 2ca2bbf (security PR #8)
 - [x] Compare trials, gate recommendations, classify references and prepare reviewable migrations. Eight tests cover paired intervals, all four decisions, billing policy, shutdown and registry protection.
 - [x] Connect CLI, Action, versioned report contract, history and standalone dashboard. Checked CLI, Action shell, local HTTP retries and JSON Schema. Chromium at 375 and 1150 px passed case expansion and filtering.
 - [x] Exercise synthetic integrations, safety boundaries, build and compatibility, review rendering. 208 tests passed locally on each of Python 3.10, 3.12 and 3.13. Wheel and offline site built, installed wheel ran both examples. Ruff core rules, ty with extras, pip-audit on locked dependencies, Bandit medium and higher on lifecycle and diff checks passed.
-- [ ] Publish draft for human review and check CI.
+- [x] Open [draft PR #9](https://github.com/cheesejaguar/ModelBump/pull/9) against main and check CI. [All five jobs passed at 7b24c40](https://github.com/cheesejaguar/ModelBump/actions/runs/52965045048), including the composite Action on Ubuntu and macOS and tests on Python 3.10, 3.12 and 3.13.
+
+## Review boundaries
+
+The examples and integration tests use only synthetic data. No paid endpoint, production workload, or production migration was exercised. Test a reviewed workload with a capped provider account before relying on cost savings. The existing scheduled catalog workflow is independent of evaluation. Select the evaluation command explicitly for evidence-based proposals.
+
+The [operator guide](evaluation.md) covers safety, use of the schema, policy and rollback. Follow the [PR checks](https://github.com/cheesejaguar/ModelBump/pull/9/checks) for new head revisions.
 
 ## Design evidence
 
