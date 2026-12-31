@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "incumbent": {"model":"gpt-5.4-mini","context":400000,"api":"chat","capabilities":["tools","json"],"input_per_million":0.75,"output_per_million":4.5},
+  "candidate": {"model":"gpt-5-mini","context":400000,"api":"chat","capabilities":["tools","json"],"input_per_million":0.25,"output_per_million":2},
+  "system": "Route bookstore inquiries. Follow the requested output format exactly.",
+  "dataset": ".modelbump/cases.json",
+  "fixtures": ".modelbump/replies.json",
+  "trials": 3,
+  "observed_requests": 250000,
+  "observed_days": 7,
+  "policy": {"min_cases": 6, "min_quality": 0.95, "min_savings": 50, "max_p95_ms": 850, "min_context": 16000}
+}

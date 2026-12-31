@@ -1,0 +1,294 @@
+{
+  "gpt-5.4-mini": [
+    [
+      {
+        "text": "{\"route\":\"returns\"}",
+        "input_tokens": 320,
+        "output_tokens": 65,
+        "latency_ms": 510
+      },
+      {
+        "text": "{\"route\":\"returns\"}",
+        "input_tokens": 320,
+        "output_tokens": 68,
+        "latency_ms": 520
+      },
+      {
+        "text": "{\"route\":\"returns\"}",
+        "input_tokens": 320,
+        "output_tokens": 71,
+        "latency_ms": 530
+      }
+    ],
+    [
+      {
+        "text": "",
+        "input_tokens": 325,
+        "output_tokens": 65,
+        "latency_ms": 544,
+        "calls": [
+          {
+            "name": "stock",
+            "arguments": {
+              "sku": "BK9"
+            }
+          }
+        ]
+      },
+      {
+        "text": "",
+        "input_tokens": 325,
+        "output_tokens": 68,
+        "latency_ms": 554,
+        "calls": [
+          {
+            "name": "stock",
+            "arguments": {
+              "sku": "BK9"
+            }
+          }
+        ]
+      },
+      {
+        "text": "",
+        "input_tokens": 325,
+        "output_tokens": 71,
+        "latency_ms": 564,
+        "calls": [
+          {
+            "name": "stock",
+            "arguments": {
+              "sku": "BK9"
+            }
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "text": "Returns are free for thirty days.",
+        "input_tokens": 330,
+        "output_tokens": 65,
+        "latency_ms": 578
+      },
+      {
+        "text": "Returns are free for thirty days.",
+        "input_tokens": 330,
+        "output_tokens": 68,
+        "latency_ms": 588
+      },
+      {
+        "text": "Returns are free for thirty days.",
+        "input_tokens": 330,
+        "output_tokens": 71,
+        "latency_ms": 598
+      }
+    ],
+    [
+      {
+        "text": "[\"history\",\"poetry\"]",
+        "input_tokens": 335,
+        "output_tokens": 65,
+        "latency_ms": 612
+      },
+      {
+        "text": "[\"history\",\"poetry\"]",
+        "input_tokens": 335,
+        "output_tokens": 68,
+        "latency_ms": 622
+      },
+      {
+        "text": "[\"history\",\"poetry\"]",
+        "input_tokens": 335,
+        "output_tokens": 71,
+        "latency_ms": 632
+      }
+    ],
+    [
+      {
+        "text": "CANCEL",
+        "input_tokens": 340,
+        "output_tokens": 65,
+        "latency_ms": 646
+      },
+      {
+        "text": "CANCEL",
+        "input_tokens": 340,
+        "output_tokens": 68,
+        "latency_ms": 656
+      },
+      {
+        "text": "KEEP",
+        "input_tokens": 340,
+        "output_tokens": 71,
+        "latency_ms": 666
+      }
+    ],
+    [
+      {
+        "text": "4",
+        "input_tokens": 345,
+        "output_tokens": 65,
+        "latency_ms": 680
+      },
+      {
+        "text": "4",
+        "input_tokens": 345,
+        "output_tokens": 68,
+        "latency_ms": 690
+      },
+      {
+        "text": "4",
+        "input_tokens": 345,
+        "output_tokens": 71,
+        "latency_ms": 700
+      }
+    ]
+  ],
+  "gpt-5-mini": [
+    [
+      {
+        "text": "{\"route\":\"returns\"}",
+        "input_tokens": 320,
+        "output_tokens": 65,
+        "latency_ms": 390
+      },
+      {
+        "text": "{\"route\":\"returns\"}",
+        "input_tokens": 320,
+        "output_tokens": 68,
+        "latency_ms": 400
+      },
+      {
+        "text": "{\"route\":\"returns\"}",
+        "input_tokens": 320,
+        "output_tokens": 71,
+        "latency_ms": 410
+      }
+    ],
+    [
+      {
+        "text": "",
+        "input_tokens": 325,
+        "output_tokens": 65,
+        "latency_ms": 424,
+        "calls": [
+          {
+            "name": "stock",
+            "arguments": {
+              "sku": "BK9"
+            }
+          }
+        ]
+      },
+      {
+        "text": "",
+        "input_tokens": 325,
+        "output_tokens": 68,
+        "latency_ms": 434,
+        "calls": [
+          {
+            "name": "stock",
+            "arguments": {
+              "sku": "BK9"
+            }
+          }
+        ]
+      },
+      {
+        "text": "",
+        "input_tokens": 325,
+        "output_tokens": 71,
+        "latency_ms": 444,
+        "calls": [
+          {
+            "name": "stock",
+            "arguments": {
+              "sku": "BK9"
+            }
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "text": "Returns are free for thirty days.",
+        "input_tokens": 330,
+        "output_tokens": 65,
+        "latency_ms": 458
+      },
+      {
+        "text": "Returns are free for thirty days.",
+        "input_tokens": 330,
+        "output_tokens": 68,
+        "latency_ms": 468
+      },
+      {
+        "text": "Returns are free for thirty days.",
+        "input_tokens": 330,
+        "output_tokens": 71,
+        "latency_ms": 478
+      }
+    ],
+    [
+      {
+        "text": "[\"history\",\"poetry\"]",
+        "input_tokens": 335,
+        "output_tokens": 65,
+        "latency_ms": 492
+      },
+      {
+        "text": "[\"history\",\"poetry\"]",
+        "input_tokens": 335,
+        "output_tokens": 68,
+        "latency_ms": 502
+      },
+      {
+        "text": "[\"history\",\"poetry\"]",
+        "input_tokens": 335,
+        "output_tokens": 71,
+        "latency_ms": 512
+      }
+    ],
+    [
+      {
+        "text": "CANCEL",
+        "input_tokens": 340,
+        "output_tokens": 65,
+        "latency_ms": 526
+      },
+      {
+        "text": "CANCEL",
+        "input_tokens": 340,
+        "output_tokens": 68,
+        "latency_ms": 536
+      },
+      {
+        "text": "CANCEL",
+        "input_tokens": 340,
+        "output_tokens": 71,
+        "latency_ms": 546
+      }
+    ],
+    [
+      {
+        "text": "4",
+        "input_tokens": 345,
+        "output_tokens": 65,
+        "latency_ms": 560
+      },
+      {
+        "text": "4",
+        "input_tokens": 345,
+        "output_tokens": 68,
+        "latency_ms": 570
+      },
+      {
+        "text": "4",
+        "input_tokens": 345,
+        "output_tokens": 71,
+        "latency_ms": 580
+      }
+    ]
+  ]
+}

@@ -72,3 +72,19 @@ jobs:
           "$(dirname "$MODELBUMP_BIN")/python" -c "import yaml,sys; [yaml.safe_load(open(p)) for p in sys.argv[1:]]" \
             .github/workflows/modelbump.yml .github/modelbump.yml
           "$MODELBUMP_BIN" plan --offline
+      - id: evaluation
+        uses: ./
+        with:
+          command: evaluate
+          path: examples/lifecycle
+          fail-on-regression: "true"
+      - name: Check offline evaluation artifacts
+        shell: bash
+        env:
+          DECISION: ${{ steps.evaluation.outputs.recommendation }}
+          DASHBOARD: ${{ steps.evaluation.outputs.dashboard }}
+          REPORT: ${{ steps.evaluation.outputs.report }}
+        run: |
+          test "$DECISION" = upgrade
+          test -s "$DASHBOARD"
+          test -s "$REPORT"

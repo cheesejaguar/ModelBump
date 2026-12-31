@@ -1,0 +1,665 @@
+{
+  "$defs": {
+    "Inventory": {
+      "additionalProperties": false,
+      "properties": {
+        "incumbent": {
+          "$ref": "#/$defs/Life"
+        },
+        "candidate": {
+          "$ref": "#/$defs/Life"
+        },
+        "catalog_date": {
+          "title": "Catalog Date",
+          "type": "string"
+        },
+        "counts": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Counts",
+          "type": "object"
+        },
+        "editable": {
+          "title": "Editable",
+          "type": "integer"
+        },
+        "requirements": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Requirements",
+          "type": "array"
+        },
+        "blockers": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Blockers",
+          "type": "array"
+        },
+        "rollback": {
+          "default": "Revert the migration commit, restore the previous routing and pricing configuration and rerun the paired suite. If retired, route to a tested active fallback instead.",
+          "title": "Rollback",
+          "type": "string"
+        }
+      },
+      "required": [
+        "incumbent",
+        "candidate",
+        "catalog_date",
+        "counts",
+        "editable",
+        "requirements",
+        "blockers"
+      ],
+      "title": "Inventory",
+      "type": "object"
+    },
+    "Life": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "active",
+            "deprecated",
+            "retired",
+            "unknown"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "deprecated": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Deprecated"
+        },
+        "retires": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Retires"
+        }
+      },
+      "required": [
+        "status",
+        "deprecated",
+        "retires"
+      ],
+      "title": "Life",
+      "type": "object"
+    },
+    "Metrics": {
+      "additionalProperties": false,
+      "properties": {
+        "quality": {
+          "title": "Quality",
+          "type": "number"
+        },
+        "p50_ms": {
+          "title": "P50 Ms",
+          "type": "number"
+        },
+        "p95_ms": {
+          "title": "P95 Ms",
+          "type": "number"
+        },
+        "p99_ms": {
+          "title": "P99 Ms",
+          "type": "number"
+        },
+        "requests_per_second": {
+          "title": "Requests Per Second",
+          "type": "number"
+        },
+        "output_tokens_per_second": {
+          "title": "Output Tokens Per Second",
+          "type": "number"
+        },
+        "input_tokens": {
+          "title": "Input Tokens",
+          "type": "integer"
+        },
+        "output_tokens": {
+          "title": "Output Tokens",
+          "type": "integer"
+        },
+        "cost_usd": {
+          "title": "Cost Usd",
+          "type": "number"
+        },
+        "billed_usd": {
+          "title": "Billed Usd",
+          "type": "number"
+        },
+        "estimated_calls": {
+          "title": "Estimated Calls",
+          "type": "integer"
+        },
+        "monthly_usd": {
+          "title": "Monthly Usd",
+          "type": "number"
+        }
+      },
+      "required": [
+        "quality",
+        "p50_ms",
+        "p95_ms",
+        "p99_ms",
+        "requests_per_second",
+        "output_tokens_per_second",
+        "input_tokens",
+        "output_tokens",
+        "cost_usd",
+        "billed_usd",
+        "estimated_calls",
+        "monthly_usd"
+      ],
+      "title": "Metrics",
+      "type": "object"
+    },
+    "Pair": {
+      "additionalProperties": false,
+      "properties": {
+        "case": {
+          "title": "Case",
+          "type": "integer"
+        },
+        "incumbent": {
+          "title": "Incumbent",
+          "type": "number"
+        },
+        "candidate": {
+          "title": "Candidate",
+          "type": "number"
+        },
+        "critical": {
+          "title": "Critical",
+          "type": "boolean"
+        },
+        "new_failures": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "New Failures",
+          "type": "array"
+        },
+        "regression": {
+          "title": "Regression",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "case",
+        "incumbent",
+        "candidate",
+        "critical",
+        "new_failures",
+        "regression"
+      ],
+      "title": "Pair",
+      "type": "object"
+    },
+    "Policy": {
+      "additionalProperties": false,
+      "properties": {
+        "min_quality": {
+          "default": 0.9,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Min Quality",
+          "type": "number"
+        },
+        "max_loss": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Max Loss",
+          "type": "number"
+        },
+        "max_regressions": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Max Regressions",
+          "type": "integer"
+        },
+        "max_p95_ms": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max P95 Ms"
+        },
+        "min_context": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "title": "Min Context",
+          "type": "integer"
+        },
+        "min_cases": {
+          "default": 10,
+          "minimum": 2,
+          "title": "Min Cases",
+          "type": "integer"
+        },
+        "min_savings": {
+          "default": 0,
+          "maximum": 1000000000000.0,
+          "minimum": -1000000000.0,
+          "title": "Min Savings",
+          "type": "number"
+        },
+        "dollars_per_point": {
+          "default": 0,
+          "maximum": 1000000000.0,
+          "minimum": 0,
+          "title": "Dollars Per Point",
+          "type": "number"
+        },
+        "require_billed": {
+          "default": false,
+          "title": "Require Billed",
+          "type": "boolean"
+        }
+      },
+      "title": "Policy",
+      "type": "object"
+    },
+    "Target": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9./:_-]{0,127}$",
+          "title": "Model",
+          "type": "string"
+        },
+        "context": {
+          "exclusiveMinimum": 0,
+          "maximum": 1000000000,
+          "title": "Context",
+          "type": "integer"
+        },
+        "input_per_million": {
+          "maximum": 1000000000.0,
+          "minimum": 0,
+          "title": "Input Per Million",
+          "type": "number"
+        },
+        "output_per_million": {
+          "maximum": 1000000000.0,
+          "minimum": 0,
+          "title": "Output Per Million",
+          "type": "number"
+        },
+        "api": {
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9./:_-]{0,127}$",
+          "title": "Api",
+          "type": "string"
+        },
+        "token_parameter": {
+          "default": "max_tokens",
+          "enum": [
+            "max_tokens",
+            "max_completion_tokens"
+          ],
+          "title": "Token Parameter",
+          "type": "string"
+        },
+        "capabilities": {
+          "default": [],
+          "items": {
+            "enum": [
+              "tools",
+              "json",
+              "vision",
+              "audio",
+              "reasoning",
+              "temperature"
+            ],
+            "type": "string"
+          },
+          "title": "Capabilities",
+          "type": "array"
+        },
+        "deprecated": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Deprecated"
+        },
+        "retires": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retires"
+        }
+      },
+      "required": [
+        "model",
+        "context",
+        "input_per_million",
+        "output_per_million",
+        "api"
+      ],
+      "title": "Target",
+      "type": "object"
+    },
+    "Trial": {
+      "additionalProperties": false,
+      "properties": {
+        "case": {
+          "title": "Case",
+          "type": "integer"
+        },
+        "trial": {
+          "title": "Trial",
+          "type": "integer"
+        },
+        "side": {
+          "enum": [
+            "incumbent",
+            "candidate"
+          ],
+          "title": "Side",
+          "type": "string"
+        },
+        "quality": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Quality",
+          "type": "number"
+        },
+        "failed": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Failed",
+          "type": "array"
+        },
+        "latency_ms": {
+          "exclusiveMinimum": 0,
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "input_tokens": {
+          "minimum": 0,
+          "title": "Input Tokens",
+          "type": "integer"
+        },
+        "output_tokens": {
+          "minimum": 0,
+          "title": "Output Tokens",
+          "type": "integer"
+        },
+        "cost_usd": {
+          "maximum": 1000000000.0,
+          "minimum": 0,
+          "title": "Cost Usd",
+          "type": "number"
+        },
+        "billed": {
+          "title": "Billed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "case",
+        "trial",
+        "side",
+        "quality",
+        "failed",
+        "latency_ms",
+        "input_tokens",
+        "output_tokens",
+        "cost_usd",
+        "billed"
+      ],
+      "title": "Trial",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": "modelbump.evaluation.v1",
+      "default": "modelbump.evaluation.v1",
+      "title": "Version",
+      "type": "string"
+    },
+    "workload_id": {
+      "title": "Workload Id",
+      "type": "string"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "mode": {
+      "enum": [
+        "fixture",
+        "live"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "date": {
+      "title": "Date",
+      "type": "string"
+    },
+    "incumbent": {
+      "$ref": "#/$defs/Target"
+    },
+    "candidate": {
+      "$ref": "#/$defs/Target"
+    },
+    "policy": {
+      "$ref": "#/$defs/Policy"
+    },
+    "provisional": {
+      "title": "Provisional",
+      "type": "boolean"
+    },
+    "trials": {
+      "title": "Trials",
+      "type": "integer"
+    },
+    "cases": {
+      "title": "Cases",
+      "type": "integer"
+    },
+    "monthly_requests": {
+      "title": "Monthly Requests",
+      "type": "number"
+    },
+    "volume_source": {
+      "enum": [
+        "observed",
+        "configured"
+      ],
+      "title": "Volume Source",
+      "type": "string"
+    },
+    "attempts": {
+      "title": "Attempts",
+      "type": "integer"
+    },
+    "cache_hits": {
+      "title": "Cache Hits",
+      "type": "integer"
+    },
+    "reserved_usd": {
+      "title": "Reserved Usd",
+      "type": "number"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Error"
+    },
+    "records": {
+      "items": {
+        "$ref": "#/$defs/Trial"
+      },
+      "title": "Records",
+      "type": "array"
+    },
+    "inventory": {
+      "$ref": "#/$defs/Inventory"
+    },
+    "metrics": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Metrics"
+      },
+      "title": "Metrics",
+      "type": "object"
+    },
+    "pairs": {
+      "items": {
+        "$ref": "#/$defs/Pair"
+      },
+      "title": "Pairs",
+      "type": "array"
+    },
+    "quality_delta": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Quality Delta"
+    },
+    "ci95": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Ci95"
+    },
+    "savings_usd": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Savings Usd"
+    },
+    "net_value_usd": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Net Value Usd"
+    },
+    "recommendation": {
+      "default": "investigate",
+      "enum": [
+        "upgrade",
+        "defer",
+        "reject",
+        "investigate"
+      ],
+      "title": "Recommendation",
+      "type": "string"
+    },
+    "reasons": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+    },
+    "changes": {
+      "default": 0,
+      "title": "Changes",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version",
+    "workload_id",
+    "run_id",
+    "mode",
+    "date",
+    "incumbent",
+    "candidate",
+    "policy",
+    "provisional",
+    "trials",
+    "cases",
+    "monthly_requests",
+    "volume_source",
+    "attempts",
+    "cache_hits",
+    "reserved_usd",
+    "error",
+    "records",
+    "inventory",
+    "metrics",
+    "pairs",
+    "quality_delta",
+    "ci95",
+    "savings_usd",
+    "net_value_usd",
+    "recommendation",
+    "reasons",
+    "changes"
+  ],
+  "title": "Result",
+  "type": "object"
+}

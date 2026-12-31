@@ -72,6 +72,12 @@ def test_scan_without_git_walks_the_tree(catalog, tmp_path):
     assert [o.path for o in scan(tmp_path, catalog, Config())] == ["a.ts"]
 
 
+def test_scan_uses_regular_files_instead_of_symlink_aliases(catalog, repo):
+    (repo / "app.py").write_text('M = "claude-opus-5"\n')
+    (repo / "alias.py").symlink_to("app.py")
+    assert [o.path for o in scan(repo, catalog, Config())] == ["app.py"]
+
+
 def test_config_and_scores_files_are_never_scanned(catalog, repo):
     (repo / ".modelbump.yml").write_text("ignore:\n  - model: claude-opus-5\n")
     (repo / "scores.yml").write_text("claude-opus-5: 70\n")

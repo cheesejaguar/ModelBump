@@ -1,0 +1,27 @@
+[
+  {
+    "prompt":"Route 'my book arrived torn' as JSON with a single route key.",
+    "checks":[
+      {"op":"schema","expected":{"type":"object","required":["route"],"properties":{"route":{"type":"string"}},"additionalProperties":false},"required":true},
+      {"op":"one_of","path":["route"],"expected":["returns","replacement"]}
+    ],
+    "scoring":"minimum"
+  },
+  {
+    "prompt":"Look up the stock of book BK9.",
+    "tools":[{"name":"stock","description":"Check inventory","parameters":{"type":"object","properties":{"sku":{"type":"string"}},"required":["sku"]}}],
+    "checks":[{"op":"calls","expected":[{"name":"stock","arguments":{"sku":"BK9"}}]}],
+    "critical":true
+  },
+  {
+    "prompt":"Explain in one sentence that returns are free for 30 days.",
+    "checks":[{"op":"concepts","expected":[["return","returns"],["free","no charge"],["30 days","thirty days"]]}]
+  },
+  {
+    "prompt":"Extract genres from 'history and poetry'. Return a JSON array.",
+    "checks":[{"op":"set_f1","expected":["history","poetry"]},{"op":"contains","expected":"history"}],
+    "formula":["c1","0.75","*","c2","0.25","*","+"]
+  },
+  {"prompt":"Classify 'please cancel' as CANCEL or KEEP.","checks":[{"op":"equals","expected":"CANCEL"}]},
+  {"prompt":"Report how many books are in two pairs as a single digit.","checks":[{"op":"equals","expected":"4"}]}
+]

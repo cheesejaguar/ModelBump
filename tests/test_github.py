@@ -31,6 +31,7 @@ FAKE_GH = textwrap.dedent(
         n = 100 + len(state["prs"])
         head = args[args.index("--head") + 1]
         state["prs"].append({{"number": n, "headRefName": head, "url": f"https://gh/pr/{{n}}",
+                             "baseRefName": args[args.index("--base") + 1], "isCrossRepository": False,
                              "state": "OPEN", "body": sys.stdin.read(),
                              "title": args[args.index("--title") + 1]}})
         out = f"https://gh/pr/{{n}}"
@@ -62,9 +63,12 @@ def gh(tmp_path, monkeypatch):
         def read(self):
             return json.loads(state.read_text())
 
-        def add_pr(self, number, branch, pr_state="OPEN"):
+        def add_pr(self, number, branch, pr_state="OPEN", *, base="main", fork=False):
             s = self.read()
-            s["prs"].append({"number": number, "headRefName": branch, "url": f"https://gh/pr/{number}", "state": pr_state})
+            s["prs"].append({
+                "number": number, "headRefName": branch, "url": f"https://gh/pr/{number}", "state": pr_state,
+                "baseRefName": base, "isCrossRepository": fork,
+            })
             state.write_text(json.dumps(s))
 
         def calls(self, *prefix):
@@ -80,7 +84,9 @@ def project(repo, tmp_path):
     git(repo, "commit", "-q", "-m", "init")
     remote = tmp_path / "remote.git"
     git(tmp_path, "init", "-q", "--bare", str(remote))
-    git(repo, "remote", "add", "origin", str(remote))
+    origin_url = "https://github.com/example/project.git"
+    git(repo, "remote", "add", "origin", origin_url)
+    git(repo, "config", f"url.{remote.as_uri()}.insteadOf", origin_url)
     git(repo, "push", "-q", "origin", "main")
     return repo
 
@@ -97,6 +103,7 @@ def test_creates_one_pr_per_update(project, catalog, today, gh):
         ("created", "modelbump/anthropic/claude-opus-5-to-claude-opus-5.5"),
         ("created", "modelbump/openai/gpt-4o-2024-08-06-to-gpt-4o-2024-11-20"),
     ]
+    assert all(c[-2:] == ["--repo", "github.com/example/project"] for c in gh.read()["calls"])
     # each branch carries only its own edit
     opus = git(project, "show", "origin/modelbump/anthropic/claude-opus-5-to-claude-opus-5.5:app.py")
     assert opus == 'OPUS = "claude-opus-5-5"\nGPT = "gpt-4o-2024-08-06"\n'
@@ -111,7 +118,7 @@ def test_creates_one_pr_per_update(project, catalog, today, gh):
     assert "Bumps **Claude Opus 5** to **Claude Opus 5.5**" in body
     assert "| `app.py:1` | `claude-opus-5` | `claude-opus-5-5` | first-party API |" in body
     assert "\\$4.00 / \\$20.00" in body  # escaped so GitHub doesn't render math
-    assert ["label", "create", "llm-models", "--description", "Model slug updates by ModelBump"] in state["calls"]
+    assert gh.calls("label", "create", "llm-models", "--description", "Model slug updates by ModelBump")
 
 
 def remote_heads(project):
@@ -174,11 +181,53 @@ def test_untracked_files_are_left_out(project, catalog, today, gh):
     assert (project / "scratch.py").exists()
 
 
+def test_stages_the_exact_tracked_file_name(project, catalog, today, gh):
+    filename = "prompt[overview].py"
+    (project / filename).write_text('M = "claude-opus-5"\n')
+    git(project, "--literal-pathspecs", "add", "--", filename)
+    git(project, "commit", "-qm", "Add prompt example")
+    result = run_prs(project, catalog, today)[0]
+    assert result.action == "created"
+    files = git(project, "show", "--name-only", "--format=", f"origin/{result.branch}")
+    assert filename in files.splitlines()
+
+
+def previous_update(project, branch, *, managed):
+    git(project, "checkout", "-qb", branch)
+    (project / "older.txt").write_text("Prior change\n")
+    git(project, "add", "older.txt")
+    message = "Older automated update\n\nModelBump-Update: old -> new" if managed else "Manual change"
+    git(project, "commit", "-qm", message)
+    git(project, "push", "-q", "origin", branch)
+    git(project, "checkout", "-q", "main")
+
+
 def test_superseded_pr_is_closed(project, catalog, today, gh):
-    gh.add_pr(7, "modelbump/anthropic/claude-opus-5-to-claude-opus-5.2")
+    branch = "modelbump/anthropic/claude-opus-5-to-claude-opus-5.2"
+    previous_update(project, branch, managed=True)
+    gh.add_pr(7, branch)
     run_prs(project, catalog, today)
     old = next(p for p in gh.read()["prs"] if p["number"] == 7)
     assert old["state"] == "CLOSED"
+    assert branch not in remote_heads(project)
+
+
+def test_manual_branch_in_automation_namespace_is_preserved(project, catalog, today, gh):
+    branch = "modelbump/anthropic/claude-opus-5-to-claude-opus-5.2"
+    previous_update(project, branch, managed=False)
+    gh.add_pr(7, branch)
+    run_prs(project, catalog, today)
+    assert not gh.calls("pr", "close")
+    assert branch in remote_heads(project)
+
+
+def test_prs_for_another_repository_or_base_are_left_alone(project, catalog, today, gh):
+    head = "modelbump/anthropic/claude-opus-5-to-claude-opus-5.5"
+    gh.add_pr(7, head, "CLOSED", fork=True)
+    gh.add_pr(8, head, base="develop")
+    assert [r.action for r in run_prs(project, catalog, today)] == ["created", "created"]
+    assert not gh.calls("pr", "edit")
+    assert not gh.calls("pr", "close")
 
 
 def test_open_pull_request_limit(project, catalog, today, gh):
@@ -224,3 +273,39 @@ def test_missing_label_permission_still_opens_the_pr(project, catalog, today, gh
     create = gh.calls("pr", "create")[0]
     assert create[create.index("--label") + 1] == "dependencies"  # existing label still applied
     assert "llm-models" not in create
+
+
+def test_evaluated_draft_uses_safe_git_path_and_evidence(project, gh):
+    import datetime as dt
+    import shutil
+
+    from modelbump.lifecycle.decision import compare
+    from modelbump.lifecycle.migration import inspect
+    from modelbump.lifecycle.providers import Fixture
+    from modelbump.lifecycle.render import markdown
+    from modelbump.lifecycle.runner import Budget, run
+    from modelbump.lifecycle.suite import load
+    from decimal import Decimal
+    from pathlib import Path
+
+    example = Path(__file__).parents[1] / "examples/lifecycle"
+    shutil.copytree(example, project, dirs_exist_ok=True)
+    git(project, "add", ".")
+    git(project, "commit", "-qm", "Add evaluation inputs")
+    today = dt.date(2026, 12, 31)
+    name = ".modelbump/suite.json"
+    suite, cases, replies = load(project, name, False)
+    inventory, plan, config, catalog = inspect(project, suite, cases, name, today)
+    budget = Budget(36, Decimal(0), Decimal(0))
+    key, records = run(suite, cases, Fixture(replies), budget)
+    result = compare(suite, cases, key, budget, records, inventory, today.isoformat(), False)
+    assert result.recommendation == "upgrade"
+    [created] = open_pull_requests(plan, project, catalog, config, today, evaluation=markdown(result))
+    assert "--draft" in gh.calls("pr", "create")[0]
+    body = gh.read()["prs"][0]["body"]
+    assert "Rollback" in body and "p95" in body and result.run_id in body
+    assert "bookstore" not in body and "BK9" not in body
+    head = "origin/" + created.branch
+    assert git(project, "diff", "--name-only", "main", head).strip() == "router.ts"
+    assert git(project, "show", head + ":router.ts").count('"gpt-5-mini"') == 3
+    assert not git(project, "status", "--porcelain")

@@ -39,7 +39,7 @@ def scan_text(occurrences: list[Occurrence], catalog: Catalog, today: dt.date) -
         return "No known model slugs found."
     rows = []
     for o in occurrences:
-        model, slug = catalog.lookup(o.text)
+        model, slug = catalog.index()[o.text]
         rows.append(
             [
                 f"{o.path}:{o.line}",
